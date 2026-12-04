@@ -1,0 +1,13 @@
+.git
+.gitignore
+.gitattributes
+frontend/
+backend/.venv/
+backend/__pycache__/
+backend/*.db
+**/__pycache__/
+**/*.pyc
+**/.env
+**/.env.*
+.DS_Store
+Thumbs.db

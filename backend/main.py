@@ -1,0 +1,253 @@
+"""FastAPI entrypoint (REST API + WebSocket) for WasteVision AI."""
+
+from __future__ import annotations
+
+import asyncio
+import os
+import tempfile
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi import (
+    FastAPI,
+    File,
+    Form,
+    HTTPException,
+    Query,
+    UploadFile,
+    WebSocket,
+    WebSocketDisconnect,
+)
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import Response
+from pydantic import BaseModel, Field
+
+from database import (
+    clear_history,
+    delete_record,
+    export_history_csv,
+    get_history,
+    get_stats,
+    init_db,
+    save_record,
+)
+from inference import WASTE_CLASSES, WASTE_GROUPS, WasteDetector
+
+detector: WasteDetector | None = None
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    global detector
+    init_db()
+    detector = WasteDetector()
+    yield
+    detector = None
+
+
+app = FastAPI(
+    title="WasteVision AI API",
+    description="Backend FastAPI nhận diện & phân loại rác thải bằng YOLO26s",
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+class SnapshotPayload(BaseModel):
+    id: str | None = None
+    timestamp: str | None = None
+    source: str = "webcam"
+    filename: str = "webcam_snapshot.jpg"
+    image_width: int = 0
+    image_height: int = 0
+    inference_ms: float = 0.0
+    detections: list[dict[str, Any]] = Field(default_factory=list)
+
+
+def _require_detector() -> WasteDetector:
+    if detector is None:
+        raise HTTPException(
+            status_code=503, detail="Mô hình YOLO26s chưa sẵn sàng."
+        )
+    return detector
+
+
+@app.get("/")
+async def root_status():
+    return {
+        "service": "WasteVision AI API",
+        "status": "ok",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
+@app.get("/api/health")
+async def health_check():
+    det = _require_detector()
+    return {
+        "status": "ok",
+        "model": f"YOLO26s ({det.weights_path.name})",
+        "device": det.device,
+        "classes": det.model_names,
+    }
+
+
+@app.post("/api/detect/image")
+async def detect_image_endpoint(
+    file: UploadFile = File(...),
+    conf: float = Form(0.45),
+    iou: float = Form(0.50),
+):
+    det = _require_detector()
+    raw_bytes = await file.read()
+    if not raw_bytes:
+        raise HTTPException(status_code=400, detail="Tệp ảnh trống.")
+
+    try:
+        result = await asyncio.to_thread(
+            det.predict_image_bytes, raw_bytes, conf, iou
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+    saved = save_record(
+        {
+            "source": "image",
+            "filename": file.filename or "anh_tai_len.jpg",
+            **result,
+        }
+    )
+    return saved
+
+
+@app.post("/api/detect/video")
+async def detect_video_endpoint(
+    file: UploadFile = File(...),
+    conf: float = Form(0.45),
+    iou: float = Form(0.50),
+):
+    det = _require_detector()
+    suffix = Path(file.filename or "video.mp4").suffix or ".mp4"
+    tmp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as tmp:
+            tmp_path = tmp.name
+            while chunk := await file.read(1024 * 1024):
+                tmp.write(chunk)
+
+        result = await asyncio.to_thread(
+            det.predict_video_file, tmp_path, conf, iou
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
+    saved = save_record(
+        {
+            "source": "video",
+            "filename": file.filename or "video_tai_len.mp4",
+            **result,
+        }
+    )
+    return saved
+
+
+@app.get("/api/stats")
+async def stats_endpoint():
+    return get_stats(WASTE_GROUPS, WASTE_CLASSES)
+
+
+@app.get("/api/history")
+async def history_list_endpoint(
+    limit: int = Query(200, ge=1, le=1000),
+    source: str | None = Query(None),
+    group: str | None = Query(None),
+    search: str | None = Query(None),
+):
+    return get_history(limit=limit, source=source, group=group, search=search)
+
+
+@app.post("/api/history")
+async def history_save_endpoint(payload: SnapshotPayload):
+    return save_record(payload.model_dump())
+
+
+@app.delete("/api/history/{record_id}")
+async def history_delete_endpoint(record_id: str):
+    deleted = delete_record(record_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Không tìm thấy bản ghi.")
+    return {"deleted": True, "id": record_id}
+
+
+@app.delete("/api/history")
+async def history_clear_endpoint():
+    count = clear_history()
+    return {"cleared": True, "count": count}
+
+
+@app.get("/api/history/export")
+async def history_export_csv_endpoint():
+    csv_text = export_history_csv()
+    return Response(
+        content=csv_text.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="lich_su_nhan_dien_rac.csv"'
+        },
+    )
+
+
+@app.websocket("/ws/detect")
+async def websocket_detect_endpoint(
+    websocket: WebSocket,
+    conf: float = Query(0.45),
+    iou: float = Query(0.50),
+):
+    await websocket.accept()
+    det = detector
+    current_conf = float(conf)
+    current_iou = float(iou)
+
+    try:
+        while True:
+            payload = await websocket.receive_json()
+            if payload.get("type") == "config":
+                current_conf = float(payload.get("conf", current_conf))
+                current_iou = float(payload.get("iou", current_iou))
+                continue
+
+            img_b64 = payload.get("image")
+            if not img_b64 or det is None:
+                continue
+
+            frame_conf = float(payload.get("conf", current_conf))
+            frame_iou = float(payload.get("iou", current_iou))
+
+            try:
+                res = await asyncio.to_thread(
+                    det.predict_base64_frame, img_b64, frame_conf, frame_iou
+                )
+                await websocket.send_json(res)
+            except Exception as exc:
+                await websocket.send_json(
+                    {
+                        "detections": [],
+                        "inference_ms": 0,
+                        "error": str(exc),
+                    }
+                )
+    except WebSocketDisconnect:
+        pass
