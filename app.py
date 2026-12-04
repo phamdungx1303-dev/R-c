@@ -1,7 +1,8 @@
-"""Hugging Face Spaces (Gradio + ZeroGPU) entrypoint exposing WasteVision AI FastAPI + WebSocket backend."""
+"""Hugging Face Spaces (Gradio + ZeroGPU) entrypoint exposing WasteVision AI FastAPI + WebSocket routes."""
 
 from __future__ import annotations
 
+import io
 import os
 import sys
 from pathlib import Path
@@ -19,10 +20,7 @@ BACKEND_DIR = Path(__file__).resolve().parent / "backend"
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
-import io  # noqa: E402
-
 import gradio as gr  # noqa: E402
-import uvicorn  # noqa: E402
 from main import _ensure_ready, app as fastapi_app  # noqa: E402
 
 
@@ -43,15 +41,8 @@ def detect_image_gradio(image, conf: float = 0.45, iou: float = 0.50):
     return det.predict_image_bytes(buf.getvalue(), conf=float(conf), iou=float(iou))
 
 
-# Warm up SQLite DB and YOLO26s weights on CPU (safe on ZeroGPU main process)
+# Warm up SQLite DB and YOLO26s weights on startup
 _ensure_ready()
-
-# Remove root "/" JSON route so Gradio can serve the landing status UI at "/"
-fastapi_app.router.routes = [
-    route
-    for route in fastapi_app.router.routes
-    if getattr(route, "path", None) != "/"
-]
 
 with gr.Blocks(title="WasteVision AI API") as demo:
     gr.Markdown(
@@ -60,8 +51,7 @@ with gr.Blocks(title="WasteVision AI API") as demo:
 
         FastAPI + WebSocket backend đang hoạt động.
         - **Health check:** [`/api/health`](/api/health)
-        - **Swagger Docs:** [`/docs`](/docs)
-        - **Endpoints:** `POST /api/detect/image`, `POST /api/detect/video`, `WS /ws/detect`
+        - **Endpoints:** `POST /api/detect/image`, `POST /api/detect/video`, `GET /api/history`, `WS /ws/detect`
         """
     )
     with gr.Row():
@@ -77,8 +67,16 @@ with gr.Blocks(title="WasteVision AI API") as demo:
         outputs=json_out,
     )
 
-app = gr.mount_gradio_app(fastapi_app, demo, path="/")
-
 if __name__ == "__main__":
-    port = int(os.environ.get("PORT", "7860"))
-    uvicorn.run(app, host="0.0.0.0", port=port)
+    # Let Gradio / Hugging Face ZeroGPU bind its managed port cleanly (avoids port 7860 conflict)
+    demo.launch(prevent_thread_lock=True)
+
+    # Prepend WasteVision FastAPI REST & WebSocket routes onto Gradio's live FastAPI app
+    custom_routes = [
+        route
+        for route in fastapi_app.router.routes
+        if getattr(route, "path", "").startswith(("/api/", "/ws/"))
+    ]
+    demo.app.router.routes[0:0] = custom_routes
+
+    demo.block_thread()
