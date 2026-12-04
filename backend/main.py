@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import tempfile
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -35,14 +36,24 @@ from database import (
 from inference import WASTE_CLASSES, WASTE_GROUPS, WasteDetector
 
 detector: WasteDetector | None = None
+_detector_lock = threading.Lock()
+
+
+def _ensure_ready() -> WasteDetector:
+    global detector
+    if detector is None:
+        with _detector_lock:
+            if detector is None:
+                init_db()
+                detector = WasteDetector()
+    return detector
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    global detector
-    init_db()
-    detector = WasteDetector()
+    _ensure_ready()
     yield
+    global detector
     detector = None
 
 
@@ -74,11 +85,12 @@ class SnapshotPayload(BaseModel):
 
 
 def _require_detector() -> WasteDetector:
-    if detector is None:
+    try:
+        return _ensure_ready()
+    except Exception as exc:
         raise HTTPException(
-            status_code=503, detail="Mô hình YOLO26s chưa sẵn sàng."
-        )
-    return detector
+            status_code=503, detail=f"Mô hình YOLO26s chưa sẵn sàng: {exc}"
+        ) from exc
 
 
 @app.get("/")
@@ -217,7 +229,7 @@ async def websocket_detect_endpoint(
     iou: float = Query(0.50),
 ):
     await websocket.accept()
-    det = detector
+    det = _ensure_ready()
     current_conf = float(conf)
     current_iou = float(iou)
 

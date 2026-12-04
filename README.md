@@ -3,41 +3,27 @@ title: WasteVision AI
 emoji: ♻️
 colorFrom: green
 colorTo: blue
-sdk: docker
-app_port: 7860
+sdk: gradio
+sdk_version: 6.33.0
+python_version: '3.12'
+app_file: app.py
 pinned: false
 ---
 
 # WasteVision AI
 
-Hệ thống nhận diện và phân loại rác thải theo thời gian thực sử dụng **YOLO26s** (`backend/weights/best.pt`), **FastAPI** (REST + WebSocket) và **React + Vite**.
+Hệ thống nhận diện và phân loại rác thải thông minh sử dụng **YOLO26s** (`backend/weights/best.pt`), **FastAPI** (REST + WebSocket) và **React + Vite**.
 
-## Cấu trúc dự án
+## Endpoints Backend
 
-- `Dockerfile` — Cấu hình Docker cho **Hugging Face Spaces** (Python 3.11, PyTorch CPU-only, port `7860`, user `uid=1000`).
-- `backend/` — FastAPI server (`main.py`, `inference.py`, `database.py`, `weights/best.pt`).
-- `frontend/` — Giao diện web React + Vite (triển khai trên **Vercel**).
+- `GET /api/health` — Kiểm tra trạng thái model YOLO26s
+- `POST /api/detect/image` — Nhận diện ảnh tĩnh
+- `POST /api/detect/video` — Phân tích video
+- `WS /ws/detect` — Nhận diện Webcam / Video thời gian thực
+- `GET /api/history`, `GET /api/stats`, `GET /api/history/export` — Lịch sử, thống kê & xuất CSV
+- `GET /docs` — Tài liệu Swagger UI
 
-## Triển khai Backend trên Hugging Face Spaces (Docker Free 16GB RAM)
+## Triển khai Frontend trên Vercel
 
-1. Tạo Space mới tại https://huggingface.co/new-space:
-   - **SDK:** `Docker` → chọn template `Blank`
-   - **Hardware:** `CPU basic (2 vCPU · 16 GB RAM)` (Free)
-2. Đẩy repository này lên Hugging Face Space (nhớ cài `git-lfs`):
-   ```bash
-   git remote add hf https://huggingface.co/spaces/<HF_USERNAME>/<SPACE_NAME>
-   git push hf main
-   ```
-3. Sau khi Space build xong (`Running`), kiểm tra API tại:
-   - `https://<HF_USERNAME>-<SPACE_NAME>.hf.space/api/health`
-
-## Triển khai Frontend trên Vercel (Free)
-
-1. Vào https://vercel.com/new và import repo GitHub này.
-2. Cấu hình:
-   - **Root Directory:** `frontend`
-   - **Framework Preset:** `Vite`
-   - **Environment Variables:**
-     - `VITE_API_BASE_URL` = `https://<HF_USERNAME>-<SPACE_NAME>.hf.space`
-     - `VITE_WS_BASE_URL` = `wss://<HF_USERNAME>-<SPACE_NAME>.hf.space` *(tùy chọn — tự suy từ `VITE_API_BASE_URL` nếu để trống)*
-3. Nhấn **Deploy**.
+- **Root Directory:** `frontend`
+- **Environment Variable:** `VITE_API_BASE_URL=https://dung13032006-phamdungx1303.hf.space`
