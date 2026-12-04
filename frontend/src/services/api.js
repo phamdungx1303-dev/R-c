@@ -6,8 +6,14 @@
  * Cập nhật lại khóa `class_name` trong `WASTE_CLASSES` bên dưới cho khớp tên class trong `data.yaml`.
  */
 
+const DEFAULT_PROD_API = 'https://dung13032006-phamdungx1303.hf.space';
+const isLocalHost =
+  typeof window !== 'undefined' &&
+  /^(localhost|127\.0\.0\.1)$/i.test(window.location.hostname);
+
 const rawApiBase =
-  import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+  import.meta.env.VITE_API_BASE_URL ||
+  (isLocalHost ? 'http://localhost:8000' : DEFAULT_PROD_API);
 export const API_BASE_URL = rawApiBase.replace(/\/+$/, '');
 
 const derivedWsBase = API_BASE_URL.replace(/^https:\/\//i, 'wss://').replace(
