@@ -68,8 +68,8 @@ with gr.Blocks(title="WasteVision AI API") as demo:
     )
 
 if __name__ == "__main__":
-    # Let Gradio / Hugging Face ZeroGPU bind its managed port cleanly (avoids port 7860 conflict)
-    demo.launch(prevent_thread_lock=True)
+    # Disable Gradio 6 SSR proxy so FastAPI/WebSocket routes (/api/*, /ws/*) serve directly
+    demo.launch(ssr_mode=False, prevent_thread_lock=True)
 
     # Prepend WasteVision FastAPI REST & WebSocket routes onto Gradio's live FastAPI app
     custom_routes = [
