@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import os
 import threading
 import time
 from pathlib import Path
@@ -150,7 +151,13 @@ class WasteDetector:
             raise FileNotFoundError(f"Không tìm thấy file trọng số tại: {weights_path}")
 
         self.weights_path = weights_path
-        self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
+        forced_device = os.environ.get("WASTE_VISION_DEVICE", "").strip()
+        if forced_device:
+            self.device = forced_device
+        elif os.environ.get("SPACES_ZERO_GPU") or os.environ.get("SPACE_ID"):
+            self.device = "cpu"
+        else:
+            self.device = "cuda:0" if torch.cuda.is_available() else "cpu"
         self.model = YOLO(str(weights_path))
         self.lock = threading.Lock()
         raw_names = getattr(self.model, "names", {}) or {}
