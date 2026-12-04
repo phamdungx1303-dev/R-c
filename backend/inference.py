@@ -16,7 +16,22 @@ import torch
 from PIL import Image, ImageOps
 from ultralytics import YOLO
 
-WEIGHTS_PATH = Path(__file__).resolve().parent / "weights" / "best.pt"
+WEIGHTS_DIR = Path(__file__).resolve().parent / "weights"
+WEIGHTS_PATH = WEIGHTS_DIR / "best.pt"
+YOLOV8S_WEIGHTS_PATH = WEIGHTS_DIR / "best_yolov8s.pt"
+
+MODEL_SPECS: dict[str, dict[str, Any]] = {
+    "yolo26s": {
+        "id": "yolo26s",
+        "label": "YOLO26s",
+        "weights_path": WEIGHTS_PATH,
+    },
+    "yolov8s": {
+        "id": "yolov8s",
+        "label": "YOLOv8s",
+        "weights_path": YOLOV8S_WEIGHTS_PATH,
+    },
+}
 
 WASTE_GROUPS = [
     {

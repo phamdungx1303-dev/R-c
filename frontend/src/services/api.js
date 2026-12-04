@@ -574,6 +574,78 @@ export async function detectImage(
 }
 
 /**
+ * So sánh song song YOLO26s vs YOLOv8s trên cùng một ảnh
+ */
+export async function compareImageModels(
+  file,
+  { conf = 0.45, iou = 0.5, demoMode = false, width = 960, height = 640 } = {}
+) {
+  if (demoMode) {
+    await new Promise((r) => setTimeout(r, 450));
+    const det26 = generateMockDetections(width, height, conf, file?.name || 'image.jpg');
+    const det8 = det26.map((d, i) => ({
+      ...d,
+      confidence: Math.max(0.1, Number((d.confidence - (i % 2 === 0 ? 0.03 : -0.01)).toFixed(3))),
+    }));
+    const avg = (list) =>
+      list.length
+        ? Number(((list.reduce((s, d) => s + d.confidence, 0) / list.length) * 100).toFixed(2))
+        : 0;
+    return {
+      filename: file?.name || 'anh_so_sanh.jpg',
+      image_width: width,
+      image_height: height,
+      yolo26s: {
+        id: 'yolo26s',
+        label: 'YOLO26s',
+        size_mb: 19.36,
+        inference_ms: 21,
+        avg_confidence: avg(det26),
+        detections: det26,
+      },
+      yolov8s: {
+        id: 'yolov8s',
+        label: 'YOLOv8s',
+        size_mb: 21.47,
+        inference_ms: 28,
+        avg_confidence: avg(det8),
+        detections: det8,
+      },
+    };
+  }
+
+  const formData = new FormData();
+  formData.append('file', file);
+  formData.append('conf', String(conf));
+  formData.append('iou', String(iou));
+
+  const res = await fetch(`${API_BASE_URL}/api/compare/image`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(errText || `Lỗi máy chủ (${res.status}) khi so sánh 2 mô hình.`);
+  }
+
+  const data = await res.json();
+  return {
+    filename: data.filename || file?.name || 'compare_image.jpg',
+    image_width: Number(data.image_width || width),
+    image_height: Number(data.image_height || height),
+    yolo26s: {
+      ...data.yolo26s,
+      detections: (data.yolo26s?.detections || []).map(normalizeDetection),
+    },
+    yolov8s: {
+      ...data.yolov8s,
+      detections: (data.yolov8s?.detections || []).map(normalizeDetection),
+    },
+  };
+}
+
+/**
  * Phân tích video tải lên
  */
 export async function detectVideo(

@@ -1459,3 +1459,178 @@ select {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   TAB: Model Compare (YOLO26s vs YOLOv8s)
+   ========================================================================== */
+
+.compare-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.drag-highlight {
+  border-color: var(--accent);
+}
+
+.inline-slider {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  font-size: 0.77rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.inline-slider input[type='range'] {
+  width: 78px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.compare-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.compare-col {
+  display: flex;
+  flex-direction: column;
+}
+
+.compare-model-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.compare-pill-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.compare-stat-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.compare-canvas-wrap {
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.compare-canvas-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  background-color: var(--bg-viewport);
+  background-image: linear-gradient(var(--bg-viewport-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bg-viewport-grid) 1px, transparent 1px);
+  background-size: 26px 26px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.compare-empty-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #94a3b8;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.compare-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.compare-chip-btn {
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.compare-chip-btn.active {
+  background: var(--bg-elevated);
+  color: var(--text-primary);
+}
+
+.compare-metrics-grid {
+  display: grid;
+  grid-template-columns: minmax(320px, 0.92fr) minmax(0, 1.08fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.delta-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.delta-pill.pos {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.delta-pill.neg {
+  background: var(--warning-soft);
+  color: var(--warning-text);
+}
+
+.curve-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.curve-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.curve-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+@media (max-width: 960px) {
+  .compare-stage-grid,
+  .compare-metrics-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .compare-canvas-stage {
+    height: 290px;
+  }
+}

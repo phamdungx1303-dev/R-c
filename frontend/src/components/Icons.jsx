@@ -337,3 +337,12 @@ export function ShieldAlertIcon(props) {
     </IconBase>
   );
 }
+
+export function CompareIcon(props) {
+  return (
+    <IconBase {...props}>
+      <rect x="3" y="4" width="7" height="16" rx="1.5" />
+      <rect x="14" y="4" width="7" height="16" rx="1.5" />
+    </IconBase>
+  );
+}

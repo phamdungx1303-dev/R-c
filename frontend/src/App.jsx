@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import DetectionCanvas from './components/DetectionCanvas';
 import HistoryTable from './components/HistoryTable';
+import ModelCompare from './components/ModelCompare';
 import {
   ActivityIcon,
   AlertTriangleIcon,
   BarChartIcon,
   CheckCircleIcon,
   CloseIcon,
+  CompareIcon,
   CubeIcon,
   MoonIcon,
   RecycleLogoIcon,
@@ -188,6 +190,15 @@ export default function App() {
             </button>
             <button
               type="button"
+              className={`nav-tab ${activeTab === 'compare' ? 'active' : ''}`}
+              aria-current={activeTab === 'compare' ? 'page' : undefined}
+              onClick={() => setActiveTab('compare')}
+            >
+              <CompareIcon size={15} />
+              <span>So sánh</span>
+            </button>
+            <button
+              type="button"
               className={`nav-tab ${activeTab === 'analytics' ? 'active' : ''}`}
               aria-current={activeTab === 'analytics' ? 'page' : undefined}
               onClick={() => setActiveTab('analytics')}
@@ -246,6 +257,8 @@ export default function App() {
             onDetectionComplete={handleDetectionComplete}
             onNotify={addToast}
           />
+        ) : activeTab === 'compare' ? (
+          <ModelCompare demoMode={demoMode} onNotify={addToast} />
         ) : (
           <div className="analytics-view">
             {/* Compact 4-Metric Strip */}
